@@ -1,144 +1,225 @@
 # container-scan
 
-Container security and vulnerability scanner - Container security
+Container Scanner identifies vulnerabilities and misconfigurations in container images
 
 ## Features
 
-- Comprehensive Container security checks
-- Background task execution
-- Multiple export formats (JSON, CSV, HTML)
-- Detailed compliance reporting
-- Evidence validation
-- Remediation recommendations
+- **Image Vulnerabilities**
+- **Base Image Security**
+- **Secrets in Images**
+- **Image Signatures**
+- **Runtime Security**
+- **Multiple Output Formats**: JSON, YAML, text, and HTML reports
+- **Background Mode**: Run long-running scans in background
+- **Compliance Scoring**: Calculates overall compliance percentage
+- **Detailed Reporting**: Comprehensive findings with remediation guidance
+- **CI/CD Integration**: Easy integration with pipelines
 
 ## Installation
 
 ```bash
+cd tools/cli/container-scan
 go build -o container-scan ./cmd
 ```
 
 ## Usage
 
-### Basic Check
+### Basic Scan
 
 ```bash
-# Run Container security check
-container-scan
-
-# Verbose output
-container-scan --verbose
-
-# Dry run mode
-container-scan --dry-run
+./container-scan
 ```
 
-### Export Reports
+### With Custom Configuration
 
 ```bash
-# Export as JSON
-container-scan --output report.json --format json
-
-# Export as CSV
-container-scan --output report.csv --format csv
-
-# Export as HTML
-container-scan --output report.html --format html
+./container-scan --config ./config.yaml --verbose
 ```
 
-### Background Execution
+### Generate HTML Report
 
 ```bash
-# Run in background
-container-scan --background
-
-# Check task status
-container-scan --task <task-id>
-
-# List all tasks
-container-scan --list-tasks
+./container-scan --format html --output report.html
 ```
 
-### Configuration
+### Background Mode
 
 ```bash
-# Use custom configuration
-container-scan --config config.json
+./container-scan --background
+# Output: Job ID: abc123
 ```
 
-## Checks Performed
+### Verbose Output
 
-1. Configuration validation
-2. Security settings review
-3. Access control verification
-4. Encryption compliance
-5. Logging configuration
-6. Monitoring setup
-7. Backup validation
-8. Update status
-
-## Output
-
-### Text Output
+```bash
+./container-scan --verbose --format text
 ```
-=== Container security and vulnerability scanner Report ===
-Timestamp: 2024-10-11 10:00:00
 
-Summary:
-  Total Checks:  8
-  Passed:        7
-  Failed:        1
-  Score:         87.5%
+## Configuration
+
+Create a `config.yaml` file:
+
+```yaml
+container-scan:
+  checks:
+    - all
+  thresholds:
+    minimum_score: 95.0
+  scan_options:
+    deep_scan: true
+    timeout: 300
+
+integrations:
+  aws_account_id: "123456789012"
+  github_org: "your-org"
 ```
+
+## Output Format
 
 ### JSON Output
+
 ```json
 {
-  "timestamp": "2024-10-11T10:00:00Z",
-  "checks_passed": 7,
-  "checks_failed": 1,
-  "total_checks": 8,
-  "score": 87.5,
-  "details": [...]
+  "timestamp": "2025-10-13T10:00:00Z",
+  "tool_version": "1.0.0",
+  "total_checks": 5,
+  "passed_checks": 4,
+  "failed_checks": 1,
+  "warning_checks": 0,
+  "compliance_score": 80.0,
+  "summary": "container-scan: 4/5 checks passed (80.00%). 0 warnings, 1 failures.",
+  "checks": [
+    {
+      "id": "CHK-001",
+      "name": "Image Vulnerabilities",
+      "status": "passed",
+      "passed": true,
+      "description": "Check passed successfully"
+    }
+  ]
+}
+```
+
+## CI/CD Integration
+
+### GitHub Actions
+
+```yaml
+name: Container Cve Scanner
+on: [push, pull_request]
+
+jobs:
+  compliance-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run container-scan
+        run: |
+          ./tools/cli/container-scan/container-scan \
+            --format json \
+            --output container-scan-report.json
+      - name: Upload Report
+        uses: actions/upload-artifact@v3
+        with:
+          name: container-scan-report
+          path: container-scan-report.json
+```
+
+### GitLab CI
+
+```yaml
+container-scan:
+  stage: compliance
+  script:
+    - ./tools/cli/container-scan/container-scan --format json --output report.json
+  artifacts:
+    reports:
+      compliance: report.json
+```
+
+### Jenkins
+
+```groovy
+stage('Container Cve Scanner') {
+  steps {
+    sh './tools/cli/container-scan/container-scan --format json --output report.json'
+    archiveArtifacts artifacts: 'report.json'
+  }
 }
 ```
 
 ## Exit Codes
 
-- 0: All checks passed
-- 1: One or more checks failed
+- `0`: All checks passed (no failures)
+- `1`: One or more checks failed
+
+## Check Types
+
+- **Image Vulnerabilities**
+- **Base Image Security**
+- **Secrets in Images**
+- **Image Signatures**
+- **Runtime Security**
 
 ## Examples
 
+### Check Specific Controls
+
 ```bash
-# Quick check
-container-scan
-
-# Detailed report
-container-scan --output report.html --format html --verbose
-
-# Background execution
-container-scan --background --output report.json --format json
+./container-scan --config config.yaml
 ```
 
-## CI/CD Integration
+### Generate Audit Report
 
-```yaml
-# .github/workflows/compliance.yml
-- name: Container security Check
-  run: |
-    container-scan --format json --output container-scan-report.json
-
-- name: Upload Report
-  uses: actions/upload-artifact@v3
-  with:
-    name: container-scan-report
-    path: container-scan-report.json
+```bash
+./container-scan --format html --output audit-report.html --verbose
 ```
 
-## Version
+### Scheduled Compliance Scan
 
-1.0.0
+```bash
+# Add to crontab for weekly scans
+0 0 * * 0 /path/to/container-scan --format json --output /reports/container-scan-$(date +\%Y\%m\%d).json
+```
+
+### Integration with Monitoring
+
+```bash
+# Send results to monitoring system
+./container-scan --format json | jq '.compliance_score' | \
+  curl -X POST -d @- https://monitoring.example.com/metrics
+```
+
+## Troubleshooting
+
+### Common Issues
+
+**Authentication Errors**
+```bash
+# Configure credentials
+export AWS_PROFILE=compliance
+export GITHUB_TOKEN=your_token
+```
+
+**Timeout Issues**
+```bash
+# Increase timeout in config
+echo "timeout: 600" >> config.yaml
+```
+
+**Permission Issues**
+```bash
+# Ensure proper IAM/RBAC permissions
+./container-scan --verbose  # Check detailed error messages
+```
+
+## Contributing
+
+This tool is part of the Compliance Toolkit. For issues or contributions:
+- Report issues on GitHub
+- Submit pull requests with tests
+- Follow Go best practices
 
 ## License
 
-MIT
+Part of the Compliance Toolkit by Lowerplane.

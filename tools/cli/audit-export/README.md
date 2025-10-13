@@ -1,144 +1,225 @@
 # audit-export
 
-Audit log exporter and archiver - Audit export
+Audit Export Tool generates comprehensive audit reports in multiple formats
 
 ## Features
 
-- Comprehensive Audit export checks
-- Background task execution
-- Multiple export formats (JSON, CSV, HTML)
-- Detailed compliance reporting
-- Evidence validation
-- Remediation recommendations
+- **Executive Summary**
+- **Detailed Findings**
+- **Evidence Package**
+- **Remediation Plan**
+- **Compliance Matrix**
+- **Multiple Output Formats**: JSON, YAML, text, and HTML reports
+- **Background Mode**: Run long-running scans in background
+- **Compliance Scoring**: Calculates overall compliance percentage
+- **Detailed Reporting**: Comprehensive findings with remediation guidance
+- **CI/CD Integration**: Easy integration with pipelines
 
 ## Installation
 
 ```bash
+cd tools/cli/audit-export
 go build -o audit-export ./cmd
 ```
 
 ## Usage
 
-### Basic Check
+### Basic Scan
 
 ```bash
-# Run Audit export check
-audit-export
-
-# Verbose output
-audit-export --verbose
-
-# Dry run mode
-audit-export --dry-run
+./audit-export
 ```
 
-### Export Reports
+### With Custom Configuration
 
 ```bash
-# Export as JSON
-audit-export --output report.json --format json
-
-# Export as CSV
-audit-export --output report.csv --format csv
-
-# Export as HTML
-audit-export --output report.html --format html
+./audit-export --config ./config.yaml --verbose
 ```
 
-### Background Execution
+### Generate HTML Report
 
 ```bash
-# Run in background
-audit-export --background
-
-# Check task status
-audit-export --task <task-id>
-
-# List all tasks
-audit-export --list-tasks
+./audit-export --format html --output report.html
 ```
 
-### Configuration
+### Background Mode
 
 ```bash
-# Use custom configuration
-audit-export --config config.json
+./audit-export --background
+# Output: Job ID: abc123
 ```
 
-## Checks Performed
+### Verbose Output
 
-1. Configuration validation
-2. Security settings review
-3. Access control verification
-4. Encryption compliance
-5. Logging configuration
-6. Monitoring setup
-7. Backup validation
-8. Update status
-
-## Output
-
-### Text Output
+```bash
+./audit-export --verbose --format text
 ```
-=== Audit log exporter and archiver Report ===
-Timestamp: 2024-10-11 10:00:00
 
-Summary:
-  Total Checks:  8
-  Passed:        7
-  Failed:        1
-  Score:         87.5%
+## Configuration
+
+Create a `config.yaml` file:
+
+```yaml
+audit-export:
+  checks:
+    - all
+  thresholds:
+    minimum_score: 95.0
+  scan_options:
+    deep_scan: true
+    timeout: 300
+
+integrations:
+  aws_account_id: "123456789012"
+  github_org: "your-org"
 ```
+
+## Output Format
 
 ### JSON Output
+
 ```json
 {
-  "timestamp": "2024-10-11T10:00:00Z",
-  "checks_passed": 7,
-  "checks_failed": 1,
-  "total_checks": 8,
-  "score": 87.5,
-  "details": [...]
+  "timestamp": "2025-10-13T10:00:00Z",
+  "tool_version": "1.0.0",
+  "total_checks": 5,
+  "passed_checks": 4,
+  "failed_checks": 1,
+  "warning_checks": 0,
+  "compliance_score": 80.0,
+  "summary": "audit-export: 4/5 checks passed (80.00%). 0 warnings, 1 failures.",
+  "checks": [
+    {
+      "id": "CHK-001",
+      "name": "Executive Summary",
+      "status": "passed",
+      "passed": true,
+      "description": "Check passed successfully"
+    }
+  ]
+}
+```
+
+## CI/CD Integration
+
+### GitHub Actions
+
+```yaml
+name: Audit Report Exporter
+on: [push, pull_request]
+
+jobs:
+  compliance-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run audit-export
+        run: |
+          ./tools/cli/audit-export/audit-export \
+            --format json \
+            --output audit-export-report.json
+      - name: Upload Report
+        uses: actions/upload-artifact@v3
+        with:
+          name: audit-export-report
+          path: audit-export-report.json
+```
+
+### GitLab CI
+
+```yaml
+audit-export:
+  stage: compliance
+  script:
+    - ./tools/cli/audit-export/audit-export --format json --output report.json
+  artifacts:
+    reports:
+      compliance: report.json
+```
+
+### Jenkins
+
+```groovy
+stage('Audit Report Exporter') {
+  steps {
+    sh './tools/cli/audit-export/audit-export --format json --output report.json'
+    archiveArtifacts artifacts: 'report.json'
+  }
 }
 ```
 
 ## Exit Codes
 
-- 0: All checks passed
-- 1: One or more checks failed
+- `0`: All checks passed (no failures)
+- `1`: One or more checks failed
+
+## Check Types
+
+- **Executive Summary**
+- **Detailed Findings**
+- **Evidence Package**
+- **Remediation Plan**
+- **Compliance Matrix**
 
 ## Examples
 
+### Check Specific Controls
+
 ```bash
-# Quick check
-audit-export
-
-# Detailed report
-audit-export --output report.html --format html --verbose
-
-# Background execution
-audit-export --background --output report.json --format json
+./audit-export --config config.yaml
 ```
 
-## CI/CD Integration
+### Generate Audit Report
 
-```yaml
-# .github/workflows/compliance.yml
-- name: Audit export Check
-  run: |
-    audit-export --format json --output audit-export-report.json
-
-- name: Upload Report
-  uses: actions/upload-artifact@v3
-  with:
-    name: audit-export-report
-    path: audit-export-report.json
+```bash
+./audit-export --format html --output audit-report.html --verbose
 ```
 
-## Version
+### Scheduled Compliance Scan
 
-1.0.0
+```bash
+# Add to crontab for weekly scans
+0 0 * * 0 /path/to/audit-export --format json --output /reports/audit-export-$(date +\%Y\%m\%d).json
+```
+
+### Integration with Monitoring
+
+```bash
+# Send results to monitoring system
+./audit-export --format json | jq '.compliance_score' | \
+  curl -X POST -d @- https://monitoring.example.com/metrics
+```
+
+## Troubleshooting
+
+### Common Issues
+
+**Authentication Errors**
+```bash
+# Configure credentials
+export AWS_PROFILE=compliance
+export GITHUB_TOKEN=your_token
+```
+
+**Timeout Issues**
+```bash
+# Increase timeout in config
+echo "timeout: 600" >> config.yaml
+```
+
+**Permission Issues**
+```bash
+# Ensure proper IAM/RBAC permissions
+./audit-export --verbose  # Check detailed error messages
+```
+
+## Contributing
+
+This tool is part of the Compliance Toolkit. For issues or contributions:
+- Report issues on GitHub
+- Submit pull requests with tests
+- Follow Go best practices
 
 ## License
 
-MIT
+Part of the Compliance Toolkit by Lowerplane.

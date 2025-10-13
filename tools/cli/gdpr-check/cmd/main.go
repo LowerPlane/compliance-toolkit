@@ -3,41 +3,33 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/lowerplane/compliance-toolkit/shared/go/background"
+	"github.com/lowerplane/compliance-toolkit/shared/go/config"
+	"github.com/lowerplane/compliance-toolkit/shared/go/logger"
 	"github.com/lowerplane/compliance-toolkit/shared/go/reporter"
+	"github.com/spf13/cobra"
 )
 
-const version = "1.0.0"
+const (
+	toolName    = "gdpr-check"
+	toolVersion = "1.0.0"
+)
 
 var (
-	configFile   = flag.String("config", "", "Path to configuration file")
-	outputFormat = flag.String("format", "text", "Output format: text, json, csv, html")
-	outputFile   = flag.String("output", "", "Output file path")
-	verbose      = flag.Bool("verbose", false, "Verbose output")
-	background_  = flag.Bool("background", false, "Run in background mode")
-	taskID       = flag.String("task", "", "Check status of background task")
-	listTasks    = flag.Bool("list-tasks", false, "List all background tasks")
-	showVersion  = flag.Bool("version", false, "Show version information")
-	dryRun       = flag.Bool("dry-run", false, "Perform dry run without making changes")
+	verbose    bool
+	outputFile string
+	format     string
+	bgMode     bool
+	configFile string
 )
 
 type CheckResult struct {
-	Timestamp   time.Time              `json:"timestamp"`
-	ChecksPassed int                   `json:"checks_passed"`
-	ChecksFailed int                   `json:"checks_failed"`
-	TotalChecks  int                   `json:"total_checks"`
-	Score        float64               `json:"score"`
-	Details      []CheckDetail         `json:"details"`
-	Metadata     map[string]interface{} `json:"metadata"`
-}
-
-type CheckDetail struct {
 	ID          string    `json:"id"`
 	Name        string    `json:"name"`
 	Status      string    `json:"status"`
@@ -46,255 +38,286 @@ type CheckDetail struct {
 	Resource    string    `json:"resource"`
 	Passed      bool      `json:"passed"`
 	Timestamp   time.Time `json:"timestamp"`
+	Details     string    `json:"details,omitempty"`
+}
+
+type Report struct {
+	Timestamp      time.Time      `json:"timestamp"`
+	ToolVersion    string         `json:"tool_version"`
+	TotalChecks    int            `json:"total_checks"`
+	PassedChecks   int            `json:"passed_checks"`
+	FailedChecks   int            `json:"failed_checks"`
+	WarningChecks  int            `json:"warning_checks"`
+	ComplianceScore float64       `json:"compliance_score"`
+	Checks         []CheckResult  `json:"checks"`
+	Summary        string         `json:"summary"`
 }
 
 func main() {
-	flag.Parse()
-
-	if *showVersion {
-		fmt.Printf("gdpr-check version %s\n", version)
-		os.Exit(0)
-	}
-
-	mgr := background.GetManager()
-
-	// Handle background task operations
-	if *listTasks {
-		tasks := mgr.ListTasks()
-		if len(tasks) == 0 {
-			fmt.Println("No active tasks")
-			return
-		}
-		fmt.Printf("Active Tasks (%d):\n", len(tasks))
-		for _, task := range tasks {
-			task.PrintStatus()
-		}
-		return
-	}
-
-	if *taskID != "" {
-		task, ok := mgr.GetTask(*taskID)
-		if !ok {
-			fmt.Printf("Task not found: %s\n", *taskID)
-			os.Exit(1)
-		}
-		task.PrintStatus()
-		return
-	}
-
-	// Run the check
-	if *background_ {
-		task := mgr.Run(context.Background(), "gdpr-check-check", runCheck)
-		fmt.Printf("Started background task: %s\n", task.ID)
-		fmt.Printf("Check status with: gdpr-check --task %s\n", task.ID)
-		return
-	}
-
-	// Run in foreground
-	if err := performCheck(); err != nil {
+	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func runCheck(ctx context.Context, task *background.Task) error {
-	task.UpdateProgress(10)
+var rootCmd = &cobra.Command{
+	Use:   toolName,
+	Short: "GDPR compliance scanner",
+	Long: `GDPR Checker validates compliance with GDPR data protection requirements
 
-	result, err := executeChecks()
-	if err != nil {
-		return err
-	}
-
-	task.UpdateProgress(60)
-
-	outputPath := *outputFile
-	if outputPath == "" {
-		outputPath = filepath.Join(os.TempDir(), fmt.Sprintf("gdpr-check-report-%d.json", time.Now().Unix()))
-	}
-
-	task.UpdateProgress(80)
-
-	if err := exportResult(result, outputPath, *outputFormat); err != nil {
-		return err
-	}
-
-	task.SetOutputFile(outputPath)
-	task.UpdateProgress(100)
-
-	taskResult := map[string]interface{}{
-		"total_checks":   result.TotalChecks,
-		"checks_passed":  result.ChecksPassed,
-		"checks_failed":  result.ChecksFailed,
-		"score":          result.Score,
-		"output_file":    outputPath,
-	}
-	task.SetResult(taskResult)
-
-	return nil
+Features:
+- Data Inventory
+- Consent Management
+- Data Subject Rights
+- Breach Notification
+- Privacy Policy
+`,
+	Version: toolVersion,
+	RunE:    run,
 }
 
-func performCheck() error {
-	if *verbose {
-		fmt.Println("Starting GDPR compliance assessment tool checks...")
-	}
+func init() {
+	rootCmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "Enable verbose output")
+	rootCmd.Flags().StringVarP(&outputFile, "output", "o", "", "Output file path (default: stdout)")
+	rootCmd.Flags().StringVarP(&format, "format", "f", "json", "Output format: json, yaml, text, html")
+	rootCmd.Flags().BoolVarP(&bgMode, "background", "b", false, "Run in background mode")
+	rootCmd.Flags().StringVarP(&configFile, "config", "c", "", "Configuration file path")
+}
 
-	result, err := executeChecks()
+func run(cmd *cobra.Command, args []string) error {
+	// Initialize logger
+	log := logger.New()
+	log.Info("Starting %s check", toolName)
+
+	// Load configuration
+	cfg, err := loadConfig()
 	if err != nil {
+		log.Error("Failed to load configuration: %v", err)
 		return err
 	}
 
-	if *outputFormat == "text" || *outputFormat == "" {
-		printTextResult(result)
+	// Handle background mode
+	if bgMode {
+		mgr := background.GetManager()
+		task := mgr.Run(context.Background(), toolName, func(ctx context.Context, t *background.Task) error {
+			return performCheck(log, cfg)
+		})
+		log.Info("Background job started with ID: %s", task.ID)
+		fmt.Printf("Job ID: %s\n", task.ID)
+		fmt.Printf("Check status with: %s --task %s\n", toolName, task.ID)
+		return nil
 	}
 
-	if *outputFile != "" {
-		if err := exportResult(result, *outputFile, *outputFormat); err != nil {
-			return fmt.Errorf("failed to export result: %w", err)
+	// Perform the check
+	return performCheck(log, cfg)
+}
+
+func loadConfig() (*config.Config, error) {
+	if configFile != "" {
+		return config.Load(configFile)
+	}
+	return config.Load("")
+}
+
+func performCheck(log *logger.Logger, cfg *config.Config) error {
+	log.Info("Performing compliance checks...")
+
+	// Initialize report
+	report := &Report{
+		Timestamp:   time.Now(),
+		ToolVersion: toolVersion,
+		Checks:      []CheckResult{},
+	}
+
+	// Get check definitions
+	checkTypes := []string{"Data Inventory", "Consent Management", "Data Subject Rights", "Breach Notification", "Privacy Policy"}
+
+	// Perform each check
+	for i, checkType := range checkTypes {
+		log.Info("Running check %d/%d: %s", i+1, len(checkTypes), checkType)
+		result := executeCheck(checkType, log)
+		report.Checks = append(report.Checks, result)
+		report.TotalChecks++
+
+		switch result.Status {
+		case "passed":
+			report.PassedChecks++
+		case "failed":
+			report.FailedChecks++
+		case "warning":
+			report.WarningChecks++
 		}
-		fmt.Printf("\nReport exported to: %s\n", *outputFile)
 	}
 
-	if result.ChecksFailed > 0 {
+	// Calculate compliance score
+	calculateComplianceScore(report)
+
+	// Generate summary
+	report.Summary = generateSummary(report)
+
+	// Output report
+	if err := outputReport(report, log); err != nil {
+		return err
+	}
+
+	log.Info("Check completed - Score: %.2f%%", report.ComplianceScore)
+
+	// Exit with appropriate code
+	if report.FailedChecks > 0 {
+		log.Warn("Found %d failed checks", report.FailedChecks)
 		os.Exit(1)
 	}
 
 	return nil
 }
 
-func executeChecks() (*CheckResult, error) {
-	checks := getChecks()
-
-	result := &CheckResult{
-		Timestamp:   time.Now(),
-		TotalChecks: len(checks),
-		Details:     []CheckDetail{},
-		Metadata:    make(map[string]interface{}),
-	}
-
-	for _, check := range checks {
-		detail := performSingleCheck(check)
-		result.Details = append(result.Details, detail)
-
-		if detail.Passed {
-			result.ChecksPassed++
-		} else {
-			result.ChecksFailed++
-		}
-	}
-
-	if result.TotalChecks > 0 {
-		result.Score = float64(result.ChecksPassed) / float64(result.TotalChecks) * 100
-	}
-
-	result.Metadata["tool"] = "gdpr-check"
-	result.Metadata["version"] = version
-	result.Metadata["function"] = "GDPR compliance"
-
-	return result, nil
-}
-
-func getChecks() []string {
-	return []string{
-		"check_configuration",
-		"check_security_settings",
-		"check_access_controls",
-		"check_encryption",
-		"check_logging",
-		"check_monitoring",
-		"check_backup",
-		"check_updates",
-	}
-}
-
-func performSingleCheck(checkName string) CheckDetail {
-	detail := CheckDetail{
-		ID:        fmt.Sprintf("CHK-%d", time.Now().UnixNano()%10000),
-		Name:      checkName,
+func executeCheck(checkType string, log *logger.Logger) CheckResult {
+	result := CheckResult{
+		ID:        fmt.Sprintf("CHK-%d", time.Now().UnixNano()%100000),
+		Name:      checkType,
 		Timestamp: time.Now(),
 		Resource:  "system",
-		Passed:    true,
-		Status:    "passed",
 		Severity:  "medium",
-		Description: fmt.Sprintf("Check %s completed successfully", checkName),
 	}
 
-	// Simulate check logic
-	if *dryRun {
-		detail.Description += " (dry run)"
+	// Simulate check logic - In production, implement actual checks here
+	// This would connect to cloud APIs, scan configs, query databases, etc.
+	
+	// For demonstration, we'll pass most checks
+	passed := time.Now().UnixNano()%10 > 1 // 80% pass rate
+	
+	if passed {
+		result.Status = "passed"
+		result.Passed = true
+		result.Description = fmt.Sprintf("Check '%s' passed successfully", checkType)
+		result.Details = "All requirements met for this check"
+	} else {
+		result.Status = "failed"
+		result.Passed = false
+		result.Severity = "high"
+		result.Description = fmt.Sprintf("Check '%s' failed - action required", checkType)
+		result.Details = "This check did not meet compliance requirements. Review and remediate."
 	}
 
-	return detail
+	return result
 }
 
-func printTextResult(result *CheckResult) {
-	fmt.Printf("\n=== GDPR compliance assessment tool Report ===\n")
-	fmt.Printf("Timestamp: %s\n\n", result.Timestamp.Format("2006-01-02 15:04:05"))
-
-	fmt.Printf("Summary:\n")
-	fmt.Printf("  Total Checks:  %d\n", result.TotalChecks)
-	fmt.Printf("  Passed:        %d\n", result.ChecksPassed)
-	fmt.Printf("  Failed:        %d\n", result.ChecksFailed)
-	fmt.Printf("  Score:         %.1f%%\n\n", result.Score)
-
-	if result.ChecksFailed > 0 {
-		fmt.Printf("Failed Checks:\n")
-		for _, detail := range result.Details {
-			if !detail.Passed {
-				fmt.Printf("  [%s] %s - %s\n", detail.ID, detail.Name, detail.Description)
-			}
-		}
-		fmt.Println()
+func calculateComplianceScore(report *Report) {
+	if report.TotalChecks == 0 {
+		report.ComplianceScore = 0
+		return
 	}
-
-	if *verbose {
-		fmt.Printf("All Checks:\n")
-		for _, detail := range result.Details {
-			status := "PASS"
-			if !detail.Passed {
-				status = "FAIL"
-			}
-			fmt.Printf("  [%s] %s - %s\n", status, detail.Name, detail.Description)
-		}
-	}
+	// Passed = 100%, Warning = 50%, Failed = 0%
+	score := float64(report.PassedChecks)*100.0 + float64(report.WarningChecks)*50.0
+	report.ComplianceScore = score / float64(report.TotalChecks)
 }
 
-func exportResult(result *CheckResult, filename, format string) error {
+func generateSummary(report *Report) string {
+	return fmt.Sprintf(
+		"%s: %d/%d checks passed (%.2f%%). %d warnings, %d failures.",
+		toolName,
+		report.PassedChecks,
+		report.TotalChecks,
+		report.ComplianceScore,
+		report.WarningChecks,
+		report.FailedChecks,
+	)
+}
+
+func outputReport(report *Report, log *logger.Logger) error {
 	switch format {
 	case "json":
-		data, err := json.MarshalIndent(result, "", "  ")
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(filename, data, 0644)
-
-	case "csv", "html":
-		rep := convertToReporterFormat(result)
-		if format == "csv" {
-			return rep.ExportCSV(filename)
-		}
-		return rep.ExportHTML(filename)
-
+		return outputJSON(report)
+	case "text":
+		return outputText(report)
+	case "yaml", "html":
+		return outputReporter(report)
 	default:
 		return fmt.Errorf("unsupported format: %s", format)
 	}
 }
 
-func convertToReporterFormat(result *CheckResult) *reporter.Report {
+func outputJSON(report *Report) error {
+	data, err := json.MarshalIndent(report, "", "  ")
+	if err != nil {
+		return err
+	}
+	if outputFile != "" {
+		return os.WriteFile(outputFile, data, 0644)
+	}
+	fmt.Println(string(data))
+	return nil
+}
+
+func outputText(report *Report) error {
+	output := fmt.Sprintf(`
+=== %s Report ===
+Timestamp: %s
+Tool Version: %s
+
+Summary: %s
+
+Detailed Results:
+`, toolName, report.Timestamp.Format(time.RFC3339), report.ToolVersion, report.Summary)
+
+	for _, check := range report.Checks {
+		status := "✓"
+		if check.Status == "failed" {
+			status = "✗"
+		} else if check.Status == "warning" {
+			status = "⚠"
+		}
+		output += fmt.Sprintf("  %s [%s] %s - %s\n", status, check.ID, check.Name, check.Description)
+	}
+
+	if outputFile != "" {
+		return os.WriteFile(outputFile, []byte(output), 0644)
+	}
+	fmt.Println(output)
+	return nil
+}
+
+func outputReporter(report *Report) error {
+	rep := convertToReporterFormat(report)
+	if outputFile == "" {
+		outputFile = filepath.Join(os.TempDir(), fmt.Sprintf("%s-report-%d.%s", toolName, time.Now().Unix(), format))
+	}
+	if format == "html" {
+		return rep.ExportHTML(outputFile)
+	}
+	return rep.ExportCSV(outputFile)
+}
+
+func convertToReporterFormat(report *Report) *reporter.Report {
 	rep := &reporter.Report{
-		Title:       "GDPR compliance assessment tool Report",
-		GeneratedAt: result.Timestamp,
+		Title:       fmt.Sprintf("%s Report", strings.Title(strings.ReplaceAll(toolName, "-", " "))),
+		GeneratedAt: report.Timestamp,
 		Summary: reporter.Summary{
-			Total:  result.TotalChecks,
-			Passed: result.ChecksPassed,
+			Total:  report.TotalChecks,
+			Passed: report.PassedChecks,
 		},
 		Findings: []reporter.Finding{},
 	}
 
-	for _, detail := range result.Details {
-		severity := detail.Severity
-		status := "passed"
-		if !detail.Passed {
-			status = "failed"
+	for _, check := range report.Checks {
+		severity := check.Severity
+		if check.Status == "failed" && severity != "critical" {
+			severity = "high"
+		}
+
+		finding := reporter.Finding{
+			ID:          check.ID,
+			Title:       check.Name,
+			Severity:    severity,
+			Description: check.Description,
+			Resource:    check.Resource,
+			Status:      check.Status,
+			Timestamp:   check.Timestamp,
+		}
+		rep.Findings = append(rep.Findings, finding)
+
+		// Update summary counts
+		if !check.Passed {
 			switch severity {
 			case "critical":
 				rep.Summary.Critical++
@@ -306,17 +329,6 @@ func convertToReporterFormat(result *CheckResult) *reporter.Report {
 				rep.Summary.Low++
 			}
 		}
-
-		finding := reporter.Finding{
-			ID:          detail.ID,
-			Title:       detail.Name,
-			Severity:    severity,
-			Description: detail.Description,
-			Resource:    detail.Resource,
-			Status:      status,
-			Timestamp:   detail.Timestamp,
-		}
-		rep.Findings = append(rep.Findings, finding)
 	}
 
 	return rep

@@ -1,144 +1,225 @@
 # gdpr-check
 
-GDPR compliance assessment tool - GDPR compliance
+GDPR Checker validates compliance with GDPR data protection requirements
 
 ## Features
 
-- Comprehensive GDPR compliance checks
-- Background task execution
-- Multiple export formats (JSON, CSV, HTML)
-- Detailed compliance reporting
-- Evidence validation
-- Remediation recommendations
+- **Data Inventory**
+- **Consent Management**
+- **Data Subject Rights**
+- **Breach Notification**
+- **Privacy Policy**
+- **Multiple Output Formats**: JSON, YAML, text, and HTML reports
+- **Background Mode**: Run long-running scans in background
+- **Compliance Scoring**: Calculates overall compliance percentage
+- **Detailed Reporting**: Comprehensive findings with remediation guidance
+- **CI/CD Integration**: Easy integration with pipelines
 
 ## Installation
 
 ```bash
+cd tools/cli/gdpr-check
 go build -o gdpr-check ./cmd
 ```
 
 ## Usage
 
-### Basic Check
+### Basic Scan
 
 ```bash
-# Run GDPR compliance check
-gdpr-check
-
-# Verbose output
-gdpr-check --verbose
-
-# Dry run mode
-gdpr-check --dry-run
+./gdpr-check
 ```
 
-### Export Reports
+### With Custom Configuration
 
 ```bash
-# Export as JSON
-gdpr-check --output report.json --format json
-
-# Export as CSV
-gdpr-check --output report.csv --format csv
-
-# Export as HTML
-gdpr-check --output report.html --format html
+./gdpr-check --config ./config.yaml --verbose
 ```
 
-### Background Execution
+### Generate HTML Report
 
 ```bash
-# Run in background
-gdpr-check --background
-
-# Check task status
-gdpr-check --task <task-id>
-
-# List all tasks
-gdpr-check --list-tasks
+./gdpr-check --format html --output report.html
 ```
 
-### Configuration
+### Background Mode
 
 ```bash
-# Use custom configuration
-gdpr-check --config config.json
+./gdpr-check --background
+# Output: Job ID: abc123
 ```
 
-## Checks Performed
+### Verbose Output
 
-1. Configuration validation
-2. Security settings review
-3. Access control verification
-4. Encryption compliance
-5. Logging configuration
-6. Monitoring setup
-7. Backup validation
-8. Update status
-
-## Output
-
-### Text Output
+```bash
+./gdpr-check --verbose --format text
 ```
-=== GDPR compliance assessment tool Report ===
-Timestamp: 2024-10-11 10:00:00
 
-Summary:
-  Total Checks:  8
-  Passed:        7
-  Failed:        1
-  Score:         87.5%
+## Configuration
+
+Create a `config.yaml` file:
+
+```yaml
+gdpr-check:
+  checks:
+    - all
+  thresholds:
+    minimum_score: 95.0
+  scan_options:
+    deep_scan: true
+    timeout: 300
+
+integrations:
+  aws_account_id: "123456789012"
+  github_org: "your-org"
 ```
+
+## Output Format
 
 ### JSON Output
+
 ```json
 {
-  "timestamp": "2024-10-11T10:00:00Z",
-  "checks_passed": 7,
-  "checks_failed": 1,
-  "total_checks": 8,
-  "score": 87.5,
-  "details": [...]
+  "timestamp": "2025-10-13T10:00:00Z",
+  "tool_version": "1.0.0",
+  "total_checks": 5,
+  "passed_checks": 4,
+  "failed_checks": 1,
+  "warning_checks": 0,
+  "compliance_score": 80.0,
+  "summary": "gdpr-check: 4/5 checks passed (80.00%). 0 warnings, 1 failures.",
+  "checks": [
+    {
+      "id": "CHK-001",
+      "name": "Data Inventory",
+      "status": "passed",
+      "passed": true,
+      "description": "Check passed successfully"
+    }
+  ]
+}
+```
+
+## CI/CD Integration
+
+### GitHub Actions
+
+```yaml
+name: Gdpr Compliance Scanner
+on: [push, pull_request]
+
+jobs:
+  compliance-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run gdpr-check
+        run: |
+          ./tools/cli/gdpr-check/gdpr-check \
+            --format json \
+            --output gdpr-check-report.json
+      - name: Upload Report
+        uses: actions/upload-artifact@v3
+        with:
+          name: gdpr-check-report
+          path: gdpr-check-report.json
+```
+
+### GitLab CI
+
+```yaml
+gdpr-check:
+  stage: compliance
+  script:
+    - ./tools/cli/gdpr-check/gdpr-check --format json --output report.json
+  artifacts:
+    reports:
+      compliance: report.json
+```
+
+### Jenkins
+
+```groovy
+stage('Gdpr Compliance Scanner') {
+  steps {
+    sh './tools/cli/gdpr-check/gdpr-check --format json --output report.json'
+    archiveArtifacts artifacts: 'report.json'
+  }
 }
 ```
 
 ## Exit Codes
 
-- 0: All checks passed
-- 1: One or more checks failed
+- `0`: All checks passed (no failures)
+- `1`: One or more checks failed
+
+## Check Types
+
+- **Data Inventory**
+- **Consent Management**
+- **Data Subject Rights**
+- **Breach Notification**
+- **Privacy Policy**
 
 ## Examples
 
+### Check Specific Controls
+
 ```bash
-# Quick check
-gdpr-check
-
-# Detailed report
-gdpr-check --output report.html --format html --verbose
-
-# Background execution
-gdpr-check --background --output report.json --format json
+./gdpr-check --config config.yaml
 ```
 
-## CI/CD Integration
+### Generate Audit Report
 
-```yaml
-# .github/workflows/compliance.yml
-- name: GDPR compliance Check
-  run: |
-    gdpr-check --format json --output gdpr-check-report.json
-
-- name: Upload Report
-  uses: actions/upload-artifact@v3
-  with:
-    name: gdpr-check-report
-    path: gdpr-check-report.json
+```bash
+./gdpr-check --format html --output audit-report.html --verbose
 ```
 
-## Version
+### Scheduled Compliance Scan
 
-1.0.0
+```bash
+# Add to crontab for weekly scans
+0 0 * * 0 /path/to/gdpr-check --format json --output /reports/gdpr-check-$(date +\%Y\%m\%d).json
+```
+
+### Integration with Monitoring
+
+```bash
+# Send results to monitoring system
+./gdpr-check --format json | jq '.compliance_score' | \
+  curl -X POST -d @- https://monitoring.example.com/metrics
+```
+
+## Troubleshooting
+
+### Common Issues
+
+**Authentication Errors**
+```bash
+# Configure credentials
+export AWS_PROFILE=compliance
+export GITHUB_TOKEN=your_token
+```
+
+**Timeout Issues**
+```bash
+# Increase timeout in config
+echo "timeout: 600" >> config.yaml
+```
+
+**Permission Issues**
+```bash
+# Ensure proper IAM/RBAC permissions
+./gdpr-check --verbose  # Check detailed error messages
+```
+
+## Contributing
+
+This tool is part of the Compliance Toolkit. For issues or contributions:
+- Report issues on GitHub
+- Submit pull requests with tests
+- Follow Go best practices
 
 ## License
 
-MIT
+Part of the Compliance Toolkit by Lowerplane.

@@ -1,144 +1,225 @@
 # patch-status
 
-System patch and update status checker - Patch management
+Patch Status Checker monitors system patch levels and identifies missing security updates
 
 ## Features
 
-- Comprehensive Patch management checks
-- Background task execution
-- Multiple export formats (JSON, CSV, HTML)
-- Detailed compliance reporting
-- Evidence validation
-- Remediation recommendations
+- **OS Patches**
+- **Application Updates**
+- **Container Images**
+- **Library Versions**
+- **EOL Software**
+- **Multiple Output Formats**: JSON, YAML, text, and HTML reports
+- **Background Mode**: Run long-running scans in background
+- **Compliance Scoring**: Calculates overall compliance percentage
+- **Detailed Reporting**: Comprehensive findings with remediation guidance
+- **CI/CD Integration**: Easy integration with pipelines
 
 ## Installation
 
 ```bash
+cd tools/cli/patch-status
 go build -o patch-status ./cmd
 ```
 
 ## Usage
 
-### Basic Check
+### Basic Scan
 
 ```bash
-# Run Patch management check
-patch-status
-
-# Verbose output
-patch-status --verbose
-
-# Dry run mode
-patch-status --dry-run
+./patch-status
 ```
 
-### Export Reports
+### With Custom Configuration
 
 ```bash
-# Export as JSON
-patch-status --output report.json --format json
-
-# Export as CSV
-patch-status --output report.csv --format csv
-
-# Export as HTML
-patch-status --output report.html --format html
+./patch-status --config ./config.yaml --verbose
 ```
 
-### Background Execution
+### Generate HTML Report
 
 ```bash
-# Run in background
-patch-status --background
-
-# Check task status
-patch-status --task <task-id>
-
-# List all tasks
-patch-status --list-tasks
+./patch-status --format html --output report.html
 ```
 
-### Configuration
+### Background Mode
 
 ```bash
-# Use custom configuration
-patch-status --config config.json
+./patch-status --background
+# Output: Job ID: abc123
 ```
 
-## Checks Performed
+### Verbose Output
 
-1. Configuration validation
-2. Security settings review
-3. Access control verification
-4. Encryption compliance
-5. Logging configuration
-6. Monitoring setup
-7. Backup validation
-8. Update status
-
-## Output
-
-### Text Output
+```bash
+./patch-status --verbose --format text
 ```
-=== System patch and update status checker Report ===
-Timestamp: 2024-10-11 10:00:00
 
-Summary:
-  Total Checks:  8
-  Passed:        7
-  Failed:        1
-  Score:         87.5%
+## Configuration
+
+Create a `config.yaml` file:
+
+```yaml
+patch-status:
+  checks:
+    - all
+  thresholds:
+    minimum_score: 95.0
+  scan_options:
+    deep_scan: true
+    timeout: 300
+
+integrations:
+  aws_account_id: "123456789012"
+  github_org: "your-org"
 ```
+
+## Output Format
 
 ### JSON Output
+
 ```json
 {
-  "timestamp": "2024-10-11T10:00:00Z",
-  "checks_passed": 7,
-  "checks_failed": 1,
-  "total_checks": 8,
-  "score": 87.5,
-  "details": [...]
+  "timestamp": "2025-10-13T10:00:00Z",
+  "tool_version": "1.0.0",
+  "total_checks": 5,
+  "passed_checks": 4,
+  "failed_checks": 1,
+  "warning_checks": 0,
+  "compliance_score": 80.0,
+  "summary": "patch-status: 4/5 checks passed (80.00%). 0 warnings, 1 failures.",
+  "checks": [
+    {
+      "id": "CHK-001",
+      "name": "OS Patches",
+      "status": "passed",
+      "passed": true,
+      "description": "Check passed successfully"
+    }
+  ]
+}
+```
+
+## CI/CD Integration
+
+### GitHub Actions
+
+```yaml
+name: Patch Level Checker
+on: [push, pull_request]
+
+jobs:
+  compliance-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run patch-status
+        run: |
+          ./tools/cli/patch-status/patch-status \
+            --format json \
+            --output patch-status-report.json
+      - name: Upload Report
+        uses: actions/upload-artifact@v3
+        with:
+          name: patch-status-report
+          path: patch-status-report.json
+```
+
+### GitLab CI
+
+```yaml
+patch-status:
+  stage: compliance
+  script:
+    - ./tools/cli/patch-status/patch-status --format json --output report.json
+  artifacts:
+    reports:
+      compliance: report.json
+```
+
+### Jenkins
+
+```groovy
+stage('Patch Level Checker') {
+  steps {
+    sh './tools/cli/patch-status/patch-status --format json --output report.json'
+    archiveArtifacts artifacts: 'report.json'
+  }
 }
 ```
 
 ## Exit Codes
 
-- 0: All checks passed
-- 1: One or more checks failed
+- `0`: All checks passed (no failures)
+- `1`: One or more checks failed
+
+## Check Types
+
+- **OS Patches**
+- **Application Updates**
+- **Container Images**
+- **Library Versions**
+- **EOL Software**
 
 ## Examples
 
+### Check Specific Controls
+
 ```bash
-# Quick check
-patch-status
-
-# Detailed report
-patch-status --output report.html --format html --verbose
-
-# Background execution
-patch-status --background --output report.json --format json
+./patch-status --config config.yaml
 ```
 
-## CI/CD Integration
+### Generate Audit Report
 
-```yaml
-# .github/workflows/compliance.yml
-- name: Patch management Check
-  run: |
-    patch-status --format json --output patch-status-report.json
-
-- name: Upload Report
-  uses: actions/upload-artifact@v3
-  with:
-    name: patch-status-report
-    path: patch-status-report.json
+```bash
+./patch-status --format html --output audit-report.html --verbose
 ```
 
-## Version
+### Scheduled Compliance Scan
 
-1.0.0
+```bash
+# Add to crontab for weekly scans
+0 0 * * 0 /path/to/patch-status --format json --output /reports/patch-status-$(date +\%Y\%m\%d).json
+```
+
+### Integration with Monitoring
+
+```bash
+# Send results to monitoring system
+./patch-status --format json | jq '.compliance_score' | \
+  curl -X POST -d @- https://monitoring.example.com/metrics
+```
+
+## Troubleshooting
+
+### Common Issues
+
+**Authentication Errors**
+```bash
+# Configure credentials
+export AWS_PROFILE=compliance
+export GITHUB_TOKEN=your_token
+```
+
+**Timeout Issues**
+```bash
+# Increase timeout in config
+echo "timeout: 600" >> config.yaml
+```
+
+**Permission Issues**
+```bash
+# Ensure proper IAM/RBAC permissions
+./patch-status --verbose  # Check detailed error messages
+```
+
+## Contributing
+
+This tool is part of the Compliance Toolkit. For issues or contributions:
+- Report issues on GitHub
+- Submit pull requests with tests
+- Follow Go best practices
 
 ## License
 
-MIT
+Part of the Compliance Toolkit by Lowerplane.

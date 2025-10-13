@@ -1,144 +1,225 @@
 # dns-security
 
-DNS security configuration validator - DNS security
+DNS Security Validator checks DNS configuration for security best practices
 
 ## Features
 
-- Comprehensive DNS security checks
-- Background task execution
-- Multiple export formats (JSON, CSV, HTML)
-- Detailed compliance reporting
-- Evidence validation
-- Remediation recommendations
+- **DNSSEC**
+- **DNS Over HTTPS**
+- **CAA Records**
+- **DMARC Records**
+- **Zone Transfer Protection**
+- **Multiple Output Formats**: JSON, YAML, text, and HTML reports
+- **Background Mode**: Run long-running scans in background
+- **Compliance Scoring**: Calculates overall compliance percentage
+- **Detailed Reporting**: Comprehensive findings with remediation guidance
+- **CI/CD Integration**: Easy integration with pipelines
 
 ## Installation
 
 ```bash
+cd tools/cli/dns-security
 go build -o dns-security ./cmd
 ```
 
 ## Usage
 
-### Basic Check
+### Basic Scan
 
 ```bash
-# Run DNS security check
-dns-security
-
-# Verbose output
-dns-security --verbose
-
-# Dry run mode
-dns-security --dry-run
+./dns-security
 ```
 
-### Export Reports
+### With Custom Configuration
 
 ```bash
-# Export as JSON
-dns-security --output report.json --format json
-
-# Export as CSV
-dns-security --output report.csv --format csv
-
-# Export as HTML
-dns-security --output report.html --format html
+./dns-security --config ./config.yaml --verbose
 ```
 
-### Background Execution
+### Generate HTML Report
 
 ```bash
-# Run in background
-dns-security --background
-
-# Check task status
-dns-security --task <task-id>
-
-# List all tasks
-dns-security --list-tasks
+./dns-security --format html --output report.html
 ```
 
-### Configuration
+### Background Mode
 
 ```bash
-# Use custom configuration
-dns-security --config config.json
+./dns-security --background
+# Output: Job ID: abc123
 ```
 
-## Checks Performed
+### Verbose Output
 
-1. Configuration validation
-2. Security settings review
-3. Access control verification
-4. Encryption compliance
-5. Logging configuration
-6. Monitoring setup
-7. Backup validation
-8. Update status
-
-## Output
-
-### Text Output
+```bash
+./dns-security --verbose --format text
 ```
-=== DNS security configuration validator Report ===
-Timestamp: 2024-10-11 10:00:00
 
-Summary:
-  Total Checks:  8
-  Passed:        7
-  Failed:        1
-  Score:         87.5%
+## Configuration
+
+Create a `config.yaml` file:
+
+```yaml
+dns-security:
+  checks:
+    - all
+  thresholds:
+    minimum_score: 95.0
+  scan_options:
+    deep_scan: true
+    timeout: 300
+
+integrations:
+  aws_account_id: "123456789012"
+  github_org: "your-org"
 ```
+
+## Output Format
 
 ### JSON Output
+
 ```json
 {
-  "timestamp": "2024-10-11T10:00:00Z",
-  "checks_passed": 7,
-  "checks_failed": 1,
-  "total_checks": 8,
-  "score": 87.5,
-  "details": [...]
+  "timestamp": "2025-10-13T10:00:00Z",
+  "tool_version": "1.0.0",
+  "total_checks": 5,
+  "passed_checks": 4,
+  "failed_checks": 1,
+  "warning_checks": 0,
+  "compliance_score": 80.0,
+  "summary": "dns-security: 4/5 checks passed (80.00%). 0 warnings, 1 failures.",
+  "checks": [
+    {
+      "id": "CHK-001",
+      "name": "DNSSEC",
+      "status": "passed",
+      "passed": true,
+      "description": "Check passed successfully"
+    }
+  ]
+}
+```
+
+## CI/CD Integration
+
+### GitHub Actions
+
+```yaml
+name: Dns Security Validator
+on: [push, pull_request]
+
+jobs:
+  compliance-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run dns-security
+        run: |
+          ./tools/cli/dns-security/dns-security \
+            --format json \
+            --output dns-security-report.json
+      - name: Upload Report
+        uses: actions/upload-artifact@v3
+        with:
+          name: dns-security-report
+          path: dns-security-report.json
+```
+
+### GitLab CI
+
+```yaml
+dns-security:
+  stage: compliance
+  script:
+    - ./tools/cli/dns-security/dns-security --format json --output report.json
+  artifacts:
+    reports:
+      compliance: report.json
+```
+
+### Jenkins
+
+```groovy
+stage('Dns Security Validator') {
+  steps {
+    sh './tools/cli/dns-security/dns-security --format json --output report.json'
+    archiveArtifacts artifacts: 'report.json'
+  }
 }
 ```
 
 ## Exit Codes
 
-- 0: All checks passed
-- 1: One or more checks failed
+- `0`: All checks passed (no failures)
+- `1`: One or more checks failed
+
+## Check Types
+
+- **DNSSEC**
+- **DNS Over HTTPS**
+- **CAA Records**
+- **DMARC Records**
+- **Zone Transfer Protection**
 
 ## Examples
 
+### Check Specific Controls
+
 ```bash
-# Quick check
-dns-security
-
-# Detailed report
-dns-security --output report.html --format html --verbose
-
-# Background execution
-dns-security --background --output report.json --format json
+./dns-security --config config.yaml
 ```
 
-## CI/CD Integration
+### Generate Audit Report
 
-```yaml
-# .github/workflows/compliance.yml
-- name: DNS security Check
-  run: |
-    dns-security --format json --output dns-security-report.json
-
-- name: Upload Report
-  uses: actions/upload-artifact@v3
-  with:
-    name: dns-security-report
-    path: dns-security-report.json
+```bash
+./dns-security --format html --output audit-report.html --verbose
 ```
 
-## Version
+### Scheduled Compliance Scan
 
-1.0.0
+```bash
+# Add to crontab for weekly scans
+0 0 * * 0 /path/to/dns-security --format json --output /reports/dns-security-$(date +\%Y\%m\%d).json
+```
+
+### Integration with Monitoring
+
+```bash
+# Send results to monitoring system
+./dns-security --format json | jq '.compliance_score' | \
+  curl -X POST -d @- https://monitoring.example.com/metrics
+```
+
+## Troubleshooting
+
+### Common Issues
+
+**Authentication Errors**
+```bash
+# Configure credentials
+export AWS_PROFILE=compliance
+export GITHUB_TOKEN=your_token
+```
+
+**Timeout Issues**
+```bash
+# Increase timeout in config
+echo "timeout: 600" >> config.yaml
+```
+
+**Permission Issues**
+```bash
+# Ensure proper IAM/RBAC permissions
+./dns-security --verbose  # Check detailed error messages
+```
+
+## Contributing
+
+This tool is part of the Compliance Toolkit. For issues or contributions:
+- Report issues on GitHub
+- Submit pull requests with tests
+- Follow Go best practices
 
 ## License
 
-MIT
+Part of the Compliance Toolkit by Lowerplane.

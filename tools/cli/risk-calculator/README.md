@@ -1,144 +1,225 @@
 # risk-calculator
 
-Risk score and impact calculator - Risk assessment
+Risk Calculator performs risk assessments and calculates risk scores
 
 ## Features
 
-- Comprehensive Risk assessment checks
-- Background task execution
-- Multiple export formats (JSON, CSV, HTML)
-- Detailed compliance reporting
-- Evidence validation
-- Remediation recommendations
+- **Threat Assessment**
+- **Vulnerability Assessment**
+- **Impact Analysis**
+- **Likelihood Rating**
+- **Risk Matrix**
+- **Multiple Output Formats**: JSON, YAML, text, and HTML reports
+- **Background Mode**: Run long-running scans in background
+- **Compliance Scoring**: Calculates overall compliance percentage
+- **Detailed Reporting**: Comprehensive findings with remediation guidance
+- **CI/CD Integration**: Easy integration with pipelines
 
 ## Installation
 
 ```bash
+cd tools/cli/risk-calculator
 go build -o risk-calculator ./cmd
 ```
 
 ## Usage
 
-### Basic Check
+### Basic Scan
 
 ```bash
-# Run Risk assessment check
-risk-calculator
-
-# Verbose output
-risk-calculator --verbose
-
-# Dry run mode
-risk-calculator --dry-run
+./risk-calculator
 ```
 
-### Export Reports
+### With Custom Configuration
 
 ```bash
-# Export as JSON
-risk-calculator --output report.json --format json
-
-# Export as CSV
-risk-calculator --output report.csv --format csv
-
-# Export as HTML
-risk-calculator --output report.html --format html
+./risk-calculator --config ./config.yaml --verbose
 ```
 
-### Background Execution
+### Generate HTML Report
 
 ```bash
-# Run in background
-risk-calculator --background
-
-# Check task status
-risk-calculator --task <task-id>
-
-# List all tasks
-risk-calculator --list-tasks
+./risk-calculator --format html --output report.html
 ```
 
-### Configuration
+### Background Mode
 
 ```bash
-# Use custom configuration
-risk-calculator --config config.json
+./risk-calculator --background
+# Output: Job ID: abc123
 ```
 
-## Checks Performed
+### Verbose Output
 
-1. Configuration validation
-2. Security settings review
-3. Access control verification
-4. Encryption compliance
-5. Logging configuration
-6. Monitoring setup
-7. Backup validation
-8. Update status
-
-## Output
-
-### Text Output
+```bash
+./risk-calculator --verbose --format text
 ```
-=== Risk score and impact calculator Report ===
-Timestamp: 2024-10-11 10:00:00
 
-Summary:
-  Total Checks:  8
-  Passed:        7
-  Failed:        1
-  Score:         87.5%
+## Configuration
+
+Create a `config.yaml` file:
+
+```yaml
+risk-calculator:
+  checks:
+    - all
+  thresholds:
+    minimum_score: 95.0
+  scan_options:
+    deep_scan: true
+    timeout: 300
+
+integrations:
+  aws_account_id: "123456789012"
+  github_org: "your-org"
 ```
+
+## Output Format
 
 ### JSON Output
+
 ```json
 {
-  "timestamp": "2024-10-11T10:00:00Z",
-  "checks_passed": 7,
-  "checks_failed": 1,
-  "total_checks": 8,
-  "score": 87.5,
-  "details": [...]
+  "timestamp": "2025-10-13T10:00:00Z",
+  "tool_version": "1.0.0",
+  "total_checks": 5,
+  "passed_checks": 4,
+  "failed_checks": 1,
+  "warning_checks": 0,
+  "compliance_score": 80.0,
+  "summary": "risk-calculator: 4/5 checks passed (80.00%). 0 warnings, 1 failures.",
+  "checks": [
+    {
+      "id": "CHK-001",
+      "name": "Threat Assessment",
+      "status": "passed",
+      "passed": true,
+      "description": "Check passed successfully"
+    }
+  ]
+}
+```
+
+## CI/CD Integration
+
+### GitHub Actions
+
+```yaml
+name: Risk Assessment Tool
+on: [push, pull_request]
+
+jobs:
+  compliance-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run risk-calculator
+        run: |
+          ./tools/cli/risk-calculator/risk-calculator \
+            --format json \
+            --output risk-calculator-report.json
+      - name: Upload Report
+        uses: actions/upload-artifact@v3
+        with:
+          name: risk-calculator-report
+          path: risk-calculator-report.json
+```
+
+### GitLab CI
+
+```yaml
+risk-calculator:
+  stage: compliance
+  script:
+    - ./tools/cli/risk-calculator/risk-calculator --format json --output report.json
+  artifacts:
+    reports:
+      compliance: report.json
+```
+
+### Jenkins
+
+```groovy
+stage('Risk Assessment Tool') {
+  steps {
+    sh './tools/cli/risk-calculator/risk-calculator --format json --output report.json'
+    archiveArtifacts artifacts: 'report.json'
+  }
 }
 ```
 
 ## Exit Codes
 
-- 0: All checks passed
-- 1: One or more checks failed
+- `0`: All checks passed (no failures)
+- `1`: One or more checks failed
+
+## Check Types
+
+- **Threat Assessment**
+- **Vulnerability Assessment**
+- **Impact Analysis**
+- **Likelihood Rating**
+- **Risk Matrix**
 
 ## Examples
 
+### Check Specific Controls
+
 ```bash
-# Quick check
-risk-calculator
-
-# Detailed report
-risk-calculator --output report.html --format html --verbose
-
-# Background execution
-risk-calculator --background --output report.json --format json
+./risk-calculator --config config.yaml
 ```
 
-## CI/CD Integration
+### Generate Audit Report
 
-```yaml
-# .github/workflows/compliance.yml
-- name: Risk assessment Check
-  run: |
-    risk-calculator --format json --output risk-calculator-report.json
-
-- name: Upload Report
-  uses: actions/upload-artifact@v3
-  with:
-    name: risk-calculator-report
-    path: risk-calculator-report.json
+```bash
+./risk-calculator --format html --output audit-report.html --verbose
 ```
 
-## Version
+### Scheduled Compliance Scan
 
-1.0.0
+```bash
+# Add to crontab for weekly scans
+0 0 * * 0 /path/to/risk-calculator --format json --output /reports/risk-calculator-$(date +\%Y\%m\%d).json
+```
+
+### Integration with Monitoring
+
+```bash
+# Send results to monitoring system
+./risk-calculator --format json | jq '.compliance_score' | \
+  curl -X POST -d @- https://monitoring.example.com/metrics
+```
+
+## Troubleshooting
+
+### Common Issues
+
+**Authentication Errors**
+```bash
+# Configure credentials
+export AWS_PROFILE=compliance
+export GITHUB_TOKEN=your_token
+```
+
+**Timeout Issues**
+```bash
+# Increase timeout in config
+echo "timeout: 600" >> config.yaml
+```
+
+**Permission Issues**
+```bash
+# Ensure proper IAM/RBAC permissions
+./risk-calculator --verbose  # Check detailed error messages
+```
+
+## Contributing
+
+This tool is part of the Compliance Toolkit. For issues or contributions:
+- Report issues on GitHub
+- Submit pull requests with tests
+- Follow Go best practices
 
 ## License
 
-MIT
+Part of the Compliance Toolkit by Lowerplane.

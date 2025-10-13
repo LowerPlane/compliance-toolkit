@@ -1,144 +1,225 @@
 # log-retention
 
-Log retention policy compliance checker - Log management
+Log Retention Checker validates log retention policies comply with regulatory requirements
 
 ## Features
 
-- Comprehensive Log management checks
-- Background task execution
-- Multiple export formats (JSON, CSV, HTML)
-- Detailed compliance reporting
-- Evidence validation
-- Remediation recommendations
+- **Application Logs**
+- **Security Logs**
+- **Audit Logs**
+- **System Logs**
+- **Database Logs**
+- **Multiple Output Formats**: JSON, YAML, text, and HTML reports
+- **Background Mode**: Run long-running scans in background
+- **Compliance Scoring**: Calculates overall compliance percentage
+- **Detailed Reporting**: Comprehensive findings with remediation guidance
+- **CI/CD Integration**: Easy integration with pipelines
 
 ## Installation
 
 ```bash
+cd tools/cli/log-retention
 go build -o log-retention ./cmd
 ```
 
 ## Usage
 
-### Basic Check
+### Basic Scan
 
 ```bash
-# Run Log management check
-log-retention
-
-# Verbose output
-log-retention --verbose
-
-# Dry run mode
-log-retention --dry-run
+./log-retention
 ```
 
-### Export Reports
+### With Custom Configuration
 
 ```bash
-# Export as JSON
-log-retention --output report.json --format json
-
-# Export as CSV
-log-retention --output report.csv --format csv
-
-# Export as HTML
-log-retention --output report.html --format html
+./log-retention --config ./config.yaml --verbose
 ```
 
-### Background Execution
+### Generate HTML Report
 
 ```bash
-# Run in background
-log-retention --background
-
-# Check task status
-log-retention --task <task-id>
-
-# List all tasks
-log-retention --list-tasks
+./log-retention --format html --output report.html
 ```
 
-### Configuration
+### Background Mode
 
 ```bash
-# Use custom configuration
-log-retention --config config.json
+./log-retention --background
+# Output: Job ID: abc123
 ```
 
-## Checks Performed
+### Verbose Output
 
-1. Configuration validation
-2. Security settings review
-3. Access control verification
-4. Encryption compliance
-5. Logging configuration
-6. Monitoring setup
-7. Backup validation
-8. Update status
-
-## Output
-
-### Text Output
+```bash
+./log-retention --verbose --format text
 ```
-=== Log retention policy compliance checker Report ===
-Timestamp: 2024-10-11 10:00:00
 
-Summary:
-  Total Checks:  8
-  Passed:        7
-  Failed:        1
-  Score:         87.5%
+## Configuration
+
+Create a `config.yaml` file:
+
+```yaml
+log-retention:
+  checks:
+    - all
+  thresholds:
+    minimum_score: 95.0
+  scan_options:
+    deep_scan: true
+    timeout: 300
+
+integrations:
+  aws_account_id: "123456789012"
+  github_org: "your-org"
 ```
+
+## Output Format
 
 ### JSON Output
+
 ```json
 {
-  "timestamp": "2024-10-11T10:00:00Z",
-  "checks_passed": 7,
-  "checks_failed": 1,
-  "total_checks": 8,
-  "score": 87.5,
-  "details": [...]
+  "timestamp": "2025-10-13T10:00:00Z",
+  "tool_version": "1.0.0",
+  "total_checks": 5,
+  "passed_checks": 4,
+  "failed_checks": 1,
+  "warning_checks": 0,
+  "compliance_score": 80.0,
+  "summary": "log-retention: 4/5 checks passed (80.00%). 0 warnings, 1 failures.",
+  "checks": [
+    {
+      "id": "CHK-001",
+      "name": "Application Logs",
+      "status": "passed",
+      "passed": true,
+      "description": "Check passed successfully"
+    }
+  ]
+}
+```
+
+## CI/CD Integration
+
+### GitHub Actions
+
+```yaml
+name: Log Retention Checker
+on: [push, pull_request]
+
+jobs:
+  compliance-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run log-retention
+        run: |
+          ./tools/cli/log-retention/log-retention \
+            --format json \
+            --output log-retention-report.json
+      - name: Upload Report
+        uses: actions/upload-artifact@v3
+        with:
+          name: log-retention-report
+          path: log-retention-report.json
+```
+
+### GitLab CI
+
+```yaml
+log-retention:
+  stage: compliance
+  script:
+    - ./tools/cli/log-retention/log-retention --format json --output report.json
+  artifacts:
+    reports:
+      compliance: report.json
+```
+
+### Jenkins
+
+```groovy
+stage('Log Retention Checker') {
+  steps {
+    sh './tools/cli/log-retention/log-retention --format json --output report.json'
+    archiveArtifacts artifacts: 'report.json'
+  }
 }
 ```
 
 ## Exit Codes
 
-- 0: All checks passed
-- 1: One or more checks failed
+- `0`: All checks passed (no failures)
+- `1`: One or more checks failed
+
+## Check Types
+
+- **Application Logs**
+- **Security Logs**
+- **Audit Logs**
+- **System Logs**
+- **Database Logs**
 
 ## Examples
 
+### Check Specific Controls
+
 ```bash
-# Quick check
-log-retention
-
-# Detailed report
-log-retention --output report.html --format html --verbose
-
-# Background execution
-log-retention --background --output report.json --format json
+./log-retention --config config.yaml
 ```
 
-## CI/CD Integration
+### Generate Audit Report
 
-```yaml
-# .github/workflows/compliance.yml
-- name: Log management Check
-  run: |
-    log-retention --format json --output log-retention-report.json
-
-- name: Upload Report
-  uses: actions/upload-artifact@v3
-  with:
-    name: log-retention-report
-    path: log-retention-report.json
+```bash
+./log-retention --format html --output audit-report.html --verbose
 ```
 
-## Version
+### Scheduled Compliance Scan
 
-1.0.0
+```bash
+# Add to crontab for weekly scans
+0 0 * * 0 /path/to/log-retention --format json --output /reports/log-retention-$(date +\%Y\%m\%d).json
+```
+
+### Integration with Monitoring
+
+```bash
+# Send results to monitoring system
+./log-retention --format json | jq '.compliance_score' | \
+  curl -X POST -d @- https://monitoring.example.com/metrics
+```
+
+## Troubleshooting
+
+### Common Issues
+
+**Authentication Errors**
+```bash
+# Configure credentials
+export AWS_PROFILE=compliance
+export GITHUB_TOKEN=your_token
+```
+
+**Timeout Issues**
+```bash
+# Increase timeout in config
+echo "timeout: 600" >> config.yaml
+```
+
+**Permission Issues**
+```bash
+# Ensure proper IAM/RBAC permissions
+./log-retention --verbose  # Check detailed error messages
+```
+
+## Contributing
+
+This tool is part of the Compliance Toolkit. For issues or contributions:
+- Report issues on GitHub
+- Submit pull requests with tests
+- Follow Go best practices
 
 ## License
 
-MIT
+Part of the Compliance Toolkit by Lowerplane.

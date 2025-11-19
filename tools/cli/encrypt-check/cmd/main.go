@@ -162,10 +162,10 @@ func performCheck(log *logger.Logger, cfg *config.Config) error {
 
 	log.Info("Check completed - Score: %.2f%%", report.ComplianceScore)
 
-	// Exit with appropriate code
+	// Return error if there are failed checks
 	if report.FailedChecks > 0 {
 		log.Warn("Found %d failed checks", report.FailedChecks)
-		os.Exit(1)
+		return fmt.Errorf("found %d failed checks", report.FailedChecks)
 	}
 
 	return nil

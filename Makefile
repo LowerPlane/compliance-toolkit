@@ -8,9 +8,9 @@ help: ## Show this help message
 
 build-cli: ## Build all CLI tools
 	@echo "🔨 Building CLI tools..."
-	@cd tools/cli/soc2-check && go build -o ../../../bin/soc2-check ./cmd/soc2-check
-	@cd tools/cli/mfa-status && go build -o ../../../bin/mfa-status ./cmd/mfa-status
-	@cd tools/cli/public-bucket && go build -o ../../../bin/public-bucket ./cmd/public-bucket
+	@cd tools/cli/soc2-check && go build -o ../../../bin/soc2-check ./cmd
+	@cd tools/cli/mfa-status && go build -o ../../../bin/mfa-status ./cmd
+	@cd tools/cli/public-bucket && go build -o ../../../bin/public-bucket ./cmd
 	@echo "✅ CLI tools built successfully in bin/"
 
 build-soc2-check: ## Build soc2-check tool

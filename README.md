@@ -43,15 +43,21 @@ Built by compliance practitioners who were tired of:
 git clone https://github.com/lowerplane/compliance-toolkit.git
 cd compliance-toolkit
 
-# Build CLI tools
+# Build all CLI tools using Makefile
+make build-cli
+
+# Or build individual tools
 cd tools/cli/soc2-check
-go build -o soc2-check ./cmd/soc2-check
+go build -o soc2-check ./cmd
 
 cd ../mfa-status
-go build -o mfa-status ./cmd/mfa-status
+go build -o mfa-status ./cmd
 
 cd ../public-bucket
-go build -o public-bucket ./cmd/public-bucket
+go build -o public-bucket ./cmd
+
+# Or use the build script for all 33 CLI tools
+./BUILD_ALL.sh
 ```
 
 ### Option 2: Install via Homebrew (Coming Soon)
@@ -83,26 +89,38 @@ public-bucket --version
 ### Start Cloud Tools (Docker)
 
 ```bash
-# Start PolicyHub (implemented)
+# Start PolicyHub
 cd tools/cloud/policy-hub
 docker-compose up -d
+# Frontend: http://localhost:5173
+# Backend: http://localhost:3001
 
-# Access PolicyHub at:
-# - Frontend: http://localhost:5173
-# - Backend API: http://localhost:3001
-# - Health Check: http://localhost:3001/health
+# Start AccessReview
+cd tools/cloud/access-review
+docker-compose up -d
+# Backend: http://localhost:3002
 
-# Other cloud tools coming soon:
-# - AccessReview: http://localhost:3002
-# - VendorRisk: http://localhost:3003
-# - FrameworkMapper: http://localhost:3004
+# Start VendorRisk
+cd tools/cloud/vendor-risk
+docker-compose up -d
+# Backend: http://localhost:3003
+
+# Start CloudScanner
+cd tools/cloud/cloud-scanner
+docker-compose up -d
+# Backend: http://localhost:3004
+
+# All cloud tools available:
+# - PolicyHub, AccessReview, VendorRisk, CloudScanner
+# - FrameworkMapper, AuditTrail, TrainingTracker
+# - ChangeLog, IncidentResponse, PentestPortal
 ```
 
 ---
 
 ## 📦 What's Inside?
 
-### 🖥️ CLI Tools (43 tools)
+### 🖥️ CLI Tools (33 tools)
 
 **Tier 1: High-Impact Security Checks**
 | Tool | Description | Use Case |
@@ -140,23 +158,26 @@ docker-compose up -d
 | `firewall-rules` | Audit firewall changes | Change management |
 | `patch-status` | Check system patch levels | Vulnerability management |
 
-[View All 43 CLI Tools →](docs/CLI_TOOLS.md)
+[View All 33 CLI Tools →](docs/CLI_TOOLS.md)
 
-### 🌐 Cloud/Web Tools (7 tools)
+### 🌐 Cloud/Web Tools (10 tools)
 
 | Tool | Description | Tech Stack |
 |------|-------------|------------|
 | **PolicyHub** | Security policy management with version control | React/Node.js/PostgreSQL |
 | **AccessReview** | Automated quarterly access reviews | React/Node.js/PostgreSQL |
 | **VendorRisk** | Third-party vendor risk assessment | React/Node.js/PostgreSQL |
-| **CloudCompliance Scanner** | Real-time cloud compliance monitoring | React/Node.js/Go |
-| **AuditTrail** | Centralized audit logging | Elasticsearch/Node.js |
+| **CloudScanner** | Real-time cloud compliance monitoring | React/Node.js/PostgreSQL |
+| **FrameworkMapper** | Map controls across compliance frameworks | React/Node.js/PostgreSQL |
+| **AuditTrail** | Centralized audit logging | React/Node.js/PostgreSQL |
+| **TrainingTracker** | Security awareness training management | React/Node.js/PostgreSQL |
 | **ChangeLog** | Change management tracking | React/Node.js/PostgreSQL |
 | **IncidentResponse** | Security incident management | React/Node.js/PostgreSQL |
+| **PentestPortal** | Penetration testing management | React/Node.js/PostgreSQL |
 
 [View All Cloud Tools →](docs/CLOUD_TOOLS.md)
 
-### 🖥️ Desktop Applications (6 tools)
+### 🖥️ Desktop Applications (7 tools)
 
 | Tool | Description | Platform |
 |------|-------------|----------|
@@ -164,6 +185,7 @@ docker-compose up -d
 | **SecureClipboard** | Compliance screenshot tool | Windows/macOS/Linux |
 | **BackupVerifier** | Backup integrity testing | Windows/macOS/Linux |
 | **EncryptionChecker** | Local encryption audit | Windows/macOS/Linux |
+| **PasswordAuditor** | Password security auditor | Windows/macOS/Linux |
 | **AssetInventory** | IT asset discovery | Windows/macOS/Linux |
 | **ComplianceSync** | Background evidence sync | Windows/macOS/Linux |
 
@@ -720,18 +742,20 @@ Made with ❤️ by [LowerPlane](https://lowerplane.com)
 
 ### ✅ Completed
 - [x] Project structure and folder organization
-- [x] Core CLI tools implementation (soc2-check, mfa-status, public-bucket)
-- [x] PolicyHub cloud tool with Docker setup
-- [x] Compliance Desktop application foundation
+- [x] All 33 CLI tools implementation with Go
+- [x] All 10 cloud tools with Express/TypeScript backends
+- [x] All 7 desktop applications with Electron
+- [x] PolicyHub React frontend
+- [x] Shared Go packages (logger, config, reporter, background)
+- [x] Docker Compose setup for all cloud tools
 - [x] Basic documentation for all tools
 - [x] .gitignore and development setup
+- [x] Makefile with build targets
 
 ### 🔨 In Progress
-- [ ] Additional CLI tools (30+ tools)
-- [ ] Cloud tool implementations (7 tools)
-- [ ] Desktop application implementations (6 tools)
 - [ ] Integration testing
 - [ ] CI/CD pipelines
+- [ ] Cloud tool React frontends (except PolicyHub)
 
 ### 📅 Planned
 - [ ] Homebrew tap setup
@@ -739,6 +763,8 @@ Made with ❤️ by [LowerPlane](https://lowerplane.com)
 - [ ] Documentation website
 - [ ] Example configurations
 - [ ] Video tutorials
+- [ ] Kubernetes deployment
+- [ ] Real cloud provider integrations (AWS/GCP/Azure SDKs)
 
 ---
 
